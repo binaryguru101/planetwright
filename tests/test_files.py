@@ -163,3 +163,23 @@ def test_invalid_latitude(angle, capsys):
         main(["8", "--latitude", angle])
     assert exc.value.code == 2
     assert "latitude" in capsys.readouterr().err
+
+@pytest.mark.parametrize("text, reason", [
+    ("[]", "JSON object"), ("1", "JSON object"), ("null", "JSON object"),
+    ('{"plates": {} "belts": {}}', "line 1, column"),
+    ('{"plates": {},}', "line 1, column"),
+])
+def test_bad_settings_file(tmp_path, capsys, text, reason):
+    path = tmp_path/"bad.json"
+    path.write_text(text, encoding="utf-8")
+    assert main(["7", "--settings", str(path), "--out", str(tmp_path/"out")]) == 2
+    error = capsys.readouterr().err.splitlines()
+    assert len(error) == 1 and str(path) in error[0] and reason in error[0]
+
+
+def test_settings_with_byte_order_mark(tmp_path):
+    from planetwright import load_settings
+
+    path = tmp_path/"windows.json"
+    path.write_text('{"continents": {"share": 0.3}}', encoding="utf-8-sig")
+    assert load_settings(path)["continents"]["share"] == 0.3

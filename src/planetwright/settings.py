@@ -23,7 +23,18 @@ def load_settings(source=None) -> dict:
     """
     settings = default_settings()
     if source is not None:
-        changes = source if isinstance(source, dict) else json.loads(Path(source).read_text(encoding="utf-8"))
+        if isinstance(source, dict):
+            changes = source
+        else:
+            path = Path(source)
+            try:
+                changes = json.loads(path.read_text(encoding="utf-8-sig"))
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{path}: {exc.msg} at line {exc.lineno}, column {exc.colno}") from exc
+            except UnicodeDecodeError as exc:
+                raise ValueError(f"{path}: expected UTF-8 text") from exc
+            if not isinstance(changes, dict):
+                raise ValueError(f"{path}: expected a JSON object with settings")
         settings = _merged(settings, changes, "")
     _check_settings(settings)
     return settings
